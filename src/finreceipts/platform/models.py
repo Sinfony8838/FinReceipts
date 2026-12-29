@@ -149,8 +149,11 @@ class Adapter:
                     "output_tokens": raw["completion_tokens"],
                 }
                 reason = choice["finish_reason"]
-            if not isinstance(usage["input_tokens"], int) or not isinstance(
-                usage["output_tokens"], int
+            # bool is an int subclass in Python; neither booleans nor negative counts
+            # are valid provider usage. Reject them before the caller can settle a reservation.
+            if any(
+                type(usage[field]) is not int or usage[field] < 0
+                for field in ("input_tokens", "output_tokens")
             ):
                 raise ValueError("invalid_usage")
             return Response(

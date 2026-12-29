@@ -225,3 +225,59 @@ def test_missing_offline_company_is_terminal_preparation_failure(monkeypatch):
     monkeypatch.setattr(worker, "CoordinatedEdgar", MissingCompany)
     with pytest.raises(ValueError, match="evidence_unavailable"):
         worker.execute({"request": request(), "checkpoint": {}, "step": "PREPARE"}, None)
+
+
+@pytest.mark.parametrize("provider", ["minimax", "deepseek"])
+@pytest.mark.parametrize("field", ["input_tokens", "output_tokens"])
+@pytest.mark.parametrize(
+    "count,valid",
+    [
+        (-1, False),
+        (True, False),
+        (False, False),
+        (1.5, False),
+        ("10", False),
+        (None, False),
+        (0, True),
+        (10, True),
+    ],
+)
+def test_provider_token_usage_validation(monkeypatch, provider, field, count, valid):
+    """Malformed usage must not settle the reserved model-call budget."""
+    monkeypatch.setenv("MINIMAX_API_KEY", "test-key")
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "test-key")
+    usage = {"input_tokens": 10, "output_tokens": 20}
+    usage[field] = count
+    if provider == "minimax":
+        data = {
+            "content": [{"type": "text", "text": "answer"}],
+            "usage": usage,
+            "stop_reason": "end_turn",
+        }
+    else:
+        data = {
+            "choices": [
+                {"message": {"role": "assistant", "content": "answer"}, "finish_reason": "stop"}
+            ],
+            "usage": {
+                "prompt_tokens": usage["input_tokens"],
+                "completion_tokens": usage["output_tokens"],
+            },
+        }
+    calls = []
+
+    def respond(req):
+        calls.append(req)
+        return httpx.Response(200, json=data)
+
+    adapter = Adapter(provider, transport=httpx.MockTransport(respond))
+    try:
+        if valid:
+            response = adapter.complete(profile(provider), [], "sys", [])
+            assert response.usage[field] == count
+        else:
+            with pytest.raises(DispatchUnknown, match="provider_protocol_unknown"):
+                adapter.complete(profile(provider), [], "sys", [])
+        assert len(calls) == 1
+    finally:
+        adapter.close()
