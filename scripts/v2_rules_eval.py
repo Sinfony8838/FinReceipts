@@ -1,5 +1,6 @@
 """Run the deterministic route on the frozen SEC evidence, with zero model calls."""
 
+import argparse
 import hashlib
 import json
 import time
@@ -12,10 +13,11 @@ ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "evals/platform_v2_20261024"
 
 
-def main():
+def main(output: Path | None = None):
     manifest = json.loads((DATA / "manifest.json").read_text(encoding="utf-8"))
     for name, digest in manifest["files"].items():
-        assert hashlib.sha256((DATA / name).read_bytes()).hexdigest() == digest
+        if hashlib.sha256((DATA / name).read_bytes()).hexdigest() != digest:
+            raise ValueError(f"Frozen evidence hash mismatch: {name}")
     records = []
     for split in ("dev", "frozen"):
         for case in json.loads((DATA / f"{split}.json").read_text(encoding="utf-8")):
@@ -35,7 +37,8 @@ def main():
                     "next_step": outcome["next_step"],
                 }
             )
-    assert all(r["next_step"] == "DONE" for r in records)
+    if any(r["next_step"] != "DONE" for r in records):
+        raise ValueError("Rule evaluation did not finish every case")
     report = {
         "scope": (
             "Deterministic numeric route on versioned SEC evidence; same verifier, "
@@ -51,10 +54,16 @@ def main():
         "missing_refusals": sum(r["machine_verdict"] == "UNSUPPORTED" for r in records),
         "total": len(records),
     }
-    path = ROOT / "runs/v2-rules-evaluation.json"
-    path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    path = output if output is not None else ROOT / "runs/v2-rules-evaluation.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("x", encoding="utf-8") as stream:
+        json.dump(report, stream, ensure_ascii=False, indent=2)
     print(json.dumps({k: v for k, v in report.items() if k != "items"}))
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--output", type=Path, help="Write a new report (existing files are preserved)"
+    )
+    main(parser.parse_args().output)

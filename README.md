@@ -8,6 +8,29 @@ The local Compose stack runs two API replicas and four workers with real MySQL, 
 
 This is a handoff checkpoint: business and model evidence is recorded; full capacity acceptance is unfinished. See [acceptance and pending work](docs/V2_ACCEPTANCE.md) and the [zcode handoff](docs/ZCODE_HANDOFF.md).
 
+## Run the V2 numeric checks without API keys
+
+From a source checkout with Python 3.11+ and [uv](https://docs.astral.sh/uv/) installed:
+
+```sh
+uv sync --locked --no-dev
+uv run --no-sync python scripts/v2_rules_eval.py
+```
+
+The runner checks the original SHA-256 manifest and evaluates 12 development and 24 frozen
+cases across nine companies using bundled SEC evidence. The recorded rule-path result is
+**27 supported calculations, 9 explicit insufficient-evidence outcomes, 0 model calls**.
+The new report is written to `runs/v2-rules-evaluation.json`; use `--output <new-path>`
+to repeat the run without overwriting it.
+
+[Archived rule-path result](docs/evidence/v2-20261024/checks/v2-rules-evaluation.json) ·
+[Dataset and splits](evals/platform_v2_20261024/README.md) ·
+[Evaluation scope and limits](docs/V2_EVALUATION.md)
+
+Dependency installation may use the network; the rule run itself requires no provider key,
+live SEC download, or Compose stack. This is a deterministic numeric contract check using the
+same verifier, not independent human-labelled financial accuracy or throughput evidence.
+
 Legacy CLI/SQLite usage and historical evaluation artifacts remain available below.
 
 **Financial AI content with evidence, iterative revision and traceable delivery.**
