@@ -20,6 +20,25 @@
 
 ![年度财报证据与复核入口](docs/images/v2-evidence.png)
 
+### 无需 API 密钥的 V2 数值核验演示
+
+从源码检出后，安装 Python 3.11+ 和 [uv](https://docs.astral.sh/uv/)：
+
+```sh
+uv sync --locked --no-dev
+uv run --no-sync python scripts/v2_rules_eval.py
+```
+
+脚本核对原始 SHA-256 清单，使用项目内 SEC 冻结证据执行九家公司的 12 条开发样本和
+24 条冻结样本。历史规则评测结果为 **27 条有证据的计算、9 条证据不足的明确拒答、0 次模型调用**。
+报告写入 `runs/v2-rules-evaluation.json`；再次运行时用 `--output <新路径>` 避免覆盖旧报告。
+
+[已归档规则评测结果](docs/evidence/v2-20261024/checks/v2-rules-evaluation.json) ·
+[样本与数据划分](evals/platform_v2_20261024/README.md) · [评测范围与局限](docs/V2_EVALUATION.md)
+
+安装依赖可能需要联网；规则核验本身无需模型密钥、实时下载 SEC 数据或启动 Compose。
+这属于确定性数字契约检查，不代表独立人工标注的金融准确率或系统吞吐能力。
+
 ### 原有 CLI 与 SQLite 模式
 
 **让 AI 生成的财务内容有依据、可修订、可复查。**

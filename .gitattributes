@@ -1,0 +1,3 @@
+# Preserve the exact bytes committed to the 2026-10-24 evaluation manifest.
+evals/platform_v2_20261024/dev.json -text whitespace=cr-at-eol
+evals/platform_v2_20261024/frozen.json -text whitespace=cr-at-eol
